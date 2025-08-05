@@ -9,9 +9,12 @@ const port = process.env.port || 4000;
 //middleware
 app.use(cors({
   origin: [
+    'https://gadget-shop-4242.web.app',
+    'https://gadget-shop-4242.firebaseapp.com',
     'http://localhost:5173',
-    'http://localhost:5174'
-  ]
+    'http://localhost:5174',
+  ],
+  credentials: true
 }))
 app.use(express.json())
 
@@ -58,7 +61,6 @@ const client = new MongoClient(uri, {
   }
 });
 const db = client.db("Gadget-shop");
-// const bookParcelCollection = db.collection("bookParcel");
 const userCollection = db.collection('users')
 const productCollection = db.collection('products')
 
@@ -108,7 +110,7 @@ const dbConnect = async () => {
     })
     app.get('/all-product', async (req, res) => {
 
-      const { title, sort, category, brand } = req.query;
+      const { title, sort, category, brand, page = 1, limit = 9 } = req.query;
       const query = {};
 
       if (title) {
@@ -123,21 +125,30 @@ const dbConnect = async () => {
 
       const sortOption = sort === "asc" ? 1 : -1
       //all product number
-      const totalProduct = productCollection.countDocuments(query)
+      const totalProduct = await productCollection.countDocuments(query)
 
-      //dynamic: distruct brand & category from all product
+      // //dynamic: distruct brand & category from all product
       const productBrandCategory = await productCollection
         .find({}, { projection: { category: 1, brand: 1 } })
         .toArray();
-      //  seperate initialize brand and category  
-      const brands = [...new Set(productBrandCategory.map(product => product.brand))]
-      const categorys = [...new Set(productBrandCategory.map(product => product.category))]
+
+
+      //typecast number
+      const pageNumber = Number(page)
+      const limitNumber = Number(limit)
 
       const allProductList = await productCollection
         .find(query)
+        .skip((pageNumber - 1) * limitNumber)
+        .limit(limitNumber)
         .sort({ price: sortOption })
         .toArray();
-      res.json({allProductList,brands,categorys,totalProduct})
+
+      //  seperate initialize brand and category  
+      const brands = [...new Set(productBrandCategory.map(product => product.brand))]   //run the map func over the allProduct
+      const categorys = [...new Set(productBrandCategory.map(product => product.category))]
+
+      res.json({ allProductList, brands, categorys, totalProduct })
     })
 
 
